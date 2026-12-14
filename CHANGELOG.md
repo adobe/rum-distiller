@@ -1,3 +1,10 @@
+# [1.26.0](https://github.com/adobe/rum-distiller/compare/v1.25.0...v1.26.0) (2026-12-14)
+
+
+### Features
+
+* **facets:** add a personalAgent facet for AI agents, platforms and fetchers ([fa9a51e](https://github.com/adobe/rum-distiller/commit/fa9a51ecc2e43c1caa7a5cdc48d831d8c0a6f43c)), closes [#154](https://github.com/adobe/rum-distiller/issues/154)
+
 # [1.25.0](https://github.com/adobe/rum-distiller/compare/v1.24.0...v1.25.0) (2026-12-14)
 
 
