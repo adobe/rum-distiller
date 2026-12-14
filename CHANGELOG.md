@@ -1,3 +1,10 @@
+# [1.25.0](https://github.com/adobe/rum-distiller/compare/v1.24.0...v1.25.0) (2026-12-14)
+
+
+### Features
+
+* flag restored hidden tabs ([b17763b](https://github.com/adobe/rum-distiller/commit/b17763b8c293f3684c9fa2cb25d21cbcbc0ea41e)), closes [#155](https://github.com/adobe/rum-distiller/issues/155)
+
 # [1.24.0](https://github.com/adobe/rum-distiller/compare/v1.23.3...v1.24.0) (2026-10-30)
 
 
