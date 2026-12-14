@@ -129,6 +129,10 @@ the p-value for the difference between the two data sets.</p>
 <dd><p>Conversion rates are computed as the ratio of conversions to visits. The conversion rate is
 capped at 100%.</p>
 </dd>
+<dt><a href="#isRestoredHiddenTab">isRestoredHiddenTab(bundle)</a> ⇒ <code>boolean</code></dt>
+<dd><p>Detects a restored hidden tab: a page that the browser loaded from its history
+into a background tab, which nobody ever looked at or used.</p>
+</dd>
 <dt><a href="#addCalculatedProps">addCalculatedProps(bundle)</a> ⇒ <code><a href="#Bundle">Bundle</a></code></dt>
 <dd><p>Calculates properties on the bundle, so that bundle-level filtering can be performed</p>
 </dd>
@@ -535,6 +539,7 @@ and each vaule is an array of bundles
     * [.lcpSource(bundle)](#facets.lcpSource) ⇒ <code>Array.&lt;string&gt;</code>
     * [.acquisitionSource(bundle)](#facets.acquisitionSource) ⇒ <code>Array.&lt;string&gt;</code>
     * [.enterSource(bundle)](#facets.enterSource) ⇒ <code>Array.&lt;string&gt;</code>
+    * [.restoredHiddenTab(bundle)](#facets.restoredHiddenTab) ⇒ <code>Array.&lt;string&gt;</code>
     * [.mediaTarget(bundle)](#facets.mediaTarget) ⇒ <code>Array.&lt;string&gt;</code>
 
 <a name="facets.userAgent"></a>
@@ -641,6 +646,25 @@ Classifies the referrer page of the enter event.
 - the type and vendor of the referrer, e.g. `search:google`
 - the type of the referrer, e.g. `search`
 - the vendor of the referrer, regardless of type, e.g. `*:google`  
+
+| Param | Type | Description |
+| --- | --- | --- |
+| bundle | [<code>Bundle</code>](#Bundle) | the bundle of sampled rum events |
+
+<a name="facets.restoredHiddenTab"></a>
+
+### facets.restoredHiddenTab(bundle) ⇒ <code>Array.&lt;string&gt;</code>
+Flags restored hidden tabs: pages that the browser loaded from its history
+into a background tab and that nobody looked at or used, see
+`isRestoredHiddenTab`. They count as page views, but never as visits or
+engagement, so they dilute engagement per page view. Register the facet with
+a negative combiner, e.g. `addFacet('restoredHiddenTab',
+facets.restoredHiddenTab, 'some', 'none')`, and filter with
+`{ 'restoredHiddenTab!': ['restored'] }` to leave them out of all series.
+
+**Kind**: static method of [<code>facets</code>](#facets)  
+**Returns**: <code>Array.&lt;string&gt;</code> - `['restored']` for a restored hidden tab, otherwise
+an empty list  
 
 | Param | Type | Description |
 | --- | --- | --- |
@@ -917,6 +941,28 @@ capped at 100%.
 | conversions | the number of conversions |
 | visits | the number of visits |
 
+<a name="isRestoredHiddenTab"></a>
+
+## isRestoredHiddenTab(bundle) ⇒ <code>boolean</code>
+Detects a restored hidden tab: a page that the browser loaded from its history
+into a background tab, which nobody ever looked at or used. Browsers do this when
+they restore a previous session, and so does ChatGPT's agent browser, which reopens
+its earlier tabs at the start of each task.
+
+The enhancer reports the navigation type of a page load as exactly one of `enter`,
+`navigate`, `reload`, `prerender` or `back_forward`, with the visibility state of
+the page as the target. A restored tab therefore has a `back_forward` checkpoint
+with the target `hidden`, and none of the checkpoints that show the page was
+looked at or used: `click`, `fill`, `formsubmit`, `viewblock`, `viewmedia` or
+`navigate`.
+
+**Kind**: global function  
+**Returns**: <code>boolean</code> - true if the bundle is a restored hidden tab  
+
+| Param | Type | Description |
+| --- | --- | --- |
+| bundle | [<code>RawBundle</code>](#RawBundle) | the bundle of sampled rum events |
+
 <a name="addCalculatedProps"></a>
 
 ## addCalculatedProps(bundle) ⇒ [<code>Bundle</code>](#Bundle)
@@ -977,6 +1023,7 @@ a processed bundle of events, with extra properties
 | Name | Type | Description |
 | --- | --- | --- |
 | visit | <code>boolean</code> | does this bundle start a visit |
+| restoredHiddenTab | <code>boolean</code> | is this bundle a restored hidden tab, a page loaded from history into a background tab that nobody looked at or used |
 | conversion | <code>boolean</code> | did a conversion happen in this visit |
 | cwvINP | <code>number</code> | interaction to next paint, for the entire bundle |
 | cwvLCP | <code>number</code> | largest contentful paint, for the entire bundle |

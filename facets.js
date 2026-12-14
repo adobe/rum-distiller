@@ -11,6 +11,7 @@
  */
 import {
   reclassifyConsent, reclassifyAcquisition, classifyVisitAcquisition, scoreCWV,
+  isRestoredHiddenTab,
 } from './utils.js';
 import { classifyReferrer } from './referrer.js';
 /**
@@ -189,6 +190,20 @@ export const facets = {
       ] : source;
     })
     .flat(),
+
+  /**
+   * Flags restored hidden tabs: pages that the browser loaded from its history
+   * into a background tab and that nobody looked at or used, see
+   * `isRestoredHiddenTab`. They count as page views, but never as visits or
+   * engagement, so they dilute engagement per page view. Register the facet with
+   * a negative combiner, e.g. `addFacet('restoredHiddenTab',
+   * facets.restoredHiddenTab, 'some', 'none')`, and filter with
+   * `{ 'restoredHiddenTab!': ['restored'] }` to leave them out of all series.
+   * @param {Bundle} bundle the bundle of sampled rum events
+   * @returns {string[]} `['restored']` for a restored hidden tab, otherwise
+   * an empty list
+   */
+  restoredHiddenTab: (bundle) => (isRestoredHiddenTab(bundle) ? ['restored'] : []),
 
   /**
    * Extracts the target of the media view event from the bundle. This

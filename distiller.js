@@ -68,6 +68,8 @@ const NEGATORS = {
  * @typedef {Object} Bundle - a processed bundle of events, with extra properties
  * @extends RawBundle
  * @property {boolean} visit - does this bundle start a visit
+ * @property {boolean} restoredHiddenTab - is this bundle a restored hidden tab, a page
+ * loaded from history into a background tab that nobody looked at or used
  * @property {boolean} conversion - did a conversion happen in this visit
  * @property {number} cwvINP - interaction to next paint, for the entire bundle
  * @property {number} cwvLCP - largest contentful paint, for the entire bundle
