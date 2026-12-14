@@ -14,6 +14,7 @@ import { describe, it } from 'node:test';
 import {
   addCalculatedProps,
   computeConversionRate, isKnownFacet,
+  isRestoredHiddenTab,
   reclassifyAcquisition,
   scoreBundle,
   scoreCWV,
@@ -71,6 +72,8 @@ describe('computeConversionRate', () => {
 
   describe('check valid facets', () => {
     assert.ok(isKnownFacet('userAgent'));
+    assert.ok(isKnownFacet('restoredHiddenTab'));
+    assert.ok(isKnownFacet('restoredHiddenTab!'));
     assert.ok(!isKnownFacet('browser'));
 
     assert.ok(isKnownFacet('checkpoint.source'));
@@ -162,6 +165,63 @@ describe('addCalculatedProps', () => {
     const result = addCalculatedProps(bundle);
     assert.strictEqual(result.visit, undefined);
     assert.strictEqual(result.events[0].source, '');
+  });
+
+  it('should flag a restored hidden tab', () => {
+    const result = addCalculatedProps({
+      events: [
+        { checkpoint: 'back_forward', target: 'hidden' },
+        { checkpoint: 'top', target: 'hidden' },
+      ],
+    });
+    assert.strictEqual(result.restoredHiddenTab, true);
+    assert.strictEqual(result.visit, undefined);
+  });
+
+  it('should not flag a page that was looked at', () => {
+    const result = addCalculatedProps({
+      events: [
+        { checkpoint: 'back_forward', target: 'hidden' },
+        { checkpoint: 'viewblock' },
+      ],
+    });
+    assert.strictEqual(result.restoredHiddenTab, undefined);
+  });
+});
+
+describe('isRestoredHiddenTab', () => {
+  const hidden = { checkpoint: 'back_forward', target: 'hidden' };
+  const neutral = [
+    { checkpoint: 'top', target: 'hidden' },
+    { checkpoint: 'load' },
+    { checkpoint: 'loadresource', target: 3 },
+    { checkpoint: 'cwv-ttfb', value: 120 },
+  ];
+
+  it('flags a hidden back_forward load without use', () => {
+    assert.ok(isRestoredHiddenTab({ events: [hidden] }));
+    assert.ok(isRestoredHiddenTab({ events: [...neutral, hidden] }));
+  });
+
+  it('does not flag a visible back_forward load', () => {
+    assert.ok(!isRestoredHiddenTab({ events: [{ checkpoint: 'back_forward', target: 'visible' }, ...neutral] }));
+  });
+
+  it('does not flag other hidden navigation types', () => {
+    ['enter', 'navigate', 'reload', 'prerender'].forEach((checkpoint) => {
+      assert.ok(!isRestoredHiddenTab({ events: [{ checkpoint, target: 'hidden' }, ...neutral] }), checkpoint);
+    });
+  });
+
+  it('does not flag a page without events', () => {
+    assert.ok(!isRestoredHiddenTab({ events: [] }));
+  });
+
+  it('does not flag a page that was looked at or used', () => {
+    ['click', 'fill', 'formsubmit', 'viewblock', 'viewmedia', 'navigate'].forEach((checkpoint) => {
+      assert.ok(!isRestoredHiddenTab({ events: [hidden, ...neutral, { checkpoint }] }), `${checkpoint} after`);
+      assert.ok(!isRestoredHiddenTab({ events: [{ checkpoint }, hidden, ...neutral] }), `${checkpoint} before`);
+    });
   });
 });
 

@@ -34,6 +34,7 @@ import {
   reclassifyConsent,
   reclassifyAcquisition,
   classifyVisitAcquisition,
+  isRestoredHiddenTab,
   addCalculatedProps,
 } from './utils.js';
 import { facets, facetFns } from './facets.js';
@@ -48,6 +49,7 @@ const utils = {
   reclassifyConsent,
   reclassifyAcquisition,
   classifyVisitAcquisition,
+  isRestoredHiddenTab,
   addCalculatedProps,
   classifyAcquisition,
 };

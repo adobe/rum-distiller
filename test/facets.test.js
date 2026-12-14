@@ -14,7 +14,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { facets, facetFns } from '../facets.js';
 import { DataChunks } from '../distiller.js';
-import { pageViews } from '../series.js';
+import { pageViews, visits, engagement } from '../series.js';
+import { addCalculatedProps } from '../utils.js';
 
 const testFile = new URL('cruncher.fixture.json', import.meta.url);
 const testChunks = JSON.parse(readFileSync(testFile));
@@ -405,5 +406,77 @@ describe('facets:checkpointTarget', () => {
 
     assert.equal(d.facets.checkpointTarget.length, 116);
     assert.equal(d.facets.checkpointTarget[0].value, 'https://www.aem.live/developer/block-collection');
+  });
+});
+
+describe('facets:restoredHiddenTab', () => {
+  const bundle = (id, events) => ({
+    id, host: 'www.example.com', time: '2026-11-01T00:00:00.000Z', timeSlot: '2026-11-01T00:00:00.000Z', url: `https://www.example.com/${id}`, userAgent: 'bot:ai:chatgpt-agent', weight: 100, events,
+  });
+  const chunks = [{
+    date: '2026-11-01',
+    rumBundles: [
+      // a visit with a click (addCalculatedProps is applied below)
+      bundle('a', [{ checkpoint: 'enter', target: 'visible', source: '' }, { checkpoint: 'click' }]),
+      // an internal navigation that viewed content
+      bundle('b', [{ checkpoint: 'navigate', target: 'visible' }, ...Array(4).fill({ checkpoint: 'viewblock' })]),
+      // restored hidden tabs
+      bundle('c', [{ checkpoint: 'back_forward', target: 'hidden' }, { checkpoint: 'top', target: 'hidden' }]),
+      bundle('d', [{ checkpoint: 'back_forward', target: 'hidden' }, { checkpoint: 'cwv-ttfb', value: 10 }]),
+      // restored hidden, but shown later
+      bundle('e', [{ checkpoint: 'back_forward', target: 'hidden' }, { checkpoint: 'viewmedia', target: 'https://www.example.com/a.png' }]),
+    ].map(addCalculatedProps),
+  }];
+
+  it('restoredHiddenTab:bare', () => {
+    assert.deepEqual(facets.restoredHiddenTab(chunks[0].rumBundles[2]), ['restored']);
+    assert.deepEqual(facets.restoredHiddenTab(chunks[0].rumBundles[0]), []);
+    assert.deepEqual(facets.restoredHiddenTab(chunks[0].rumBundles[4]), []);
+    assert.deepEqual(
+      chunks[0].rumBundles.map((b) => !!b.restoredHiddenTab),
+      [false, false, true, true, false],
+    );
+  });
+
+  it('restoredHiddenTab:DataChunks', () => {
+    const d = new DataChunks();
+    d.load(chunks);
+    d.addSeries('pageViews', pageViews);
+    d.addSeries('visits', visits);
+    d.addSeries('engagement', engagement);
+    d.addFacet('restoredHiddenTab', facets.restoredHiddenTab, 'some', 'none');
+
+    d.filter = {};
+    assert.deepEqual(d.facets.restoredHiddenTab.map(({ value, count }) => [value, count]), [['restored', 2]]);
+    assert.equal(d.totals.pageViews.sum, 500);
+    assert.equal(d.totals.visits.sum, 100);
+    assert.equal(d.totals.engagement.sum, 200);
+
+    // leave restored hidden tabs out of all series
+    d.filter = { 'restoredHiddenTab!': ['restored'] };
+    assert.equal(d.totals.pageViews.sum, 300);
+    assert.equal(d.totals.visits.sum, 100);
+    assert.equal(d.totals.engagement.sum, 200);
+
+    // only restored hidden tabs
+    d.filter = { restoredHiddenTab: ['restored'] };
+    assert.equal(d.totals.pageViews.sum, 200);
+    assert.equal(d.totals.visits.sum, 0);
+    assert.equal(d.totals.engagement.sum, 0);
+  });
+
+  it('restoredHiddenTab:fixture', () => {
+    const d = new DataChunks();
+    d.load(testChunks);
+    d.addSeries('pageViews', pageViews);
+    d.addFacet('restoredHiddenTab', facets.restoredHiddenTab, 'some', 'none');
+
+    const all = d.totals.pageViews.count;
+    assert.equal(d.facets.restoredHiddenTab.length, 1);
+    // 11 of the 969 bundles are hidden back_forward loads that were never shown or used
+    const { count } = d.facets.restoredHiddenTab[0];
+    assert.equal(count, 11);
+    d.filter = { 'restoredHiddenTab!': ['restored'] };
+    assert.equal(d.totals.pageViews.count, all - count);
   });
 });

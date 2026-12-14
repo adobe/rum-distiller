@@ -61,6 +61,7 @@ export function isKnownFacet(key) {
     'type',
     'conversions',
     'checkpoint',
+    'restoredHiddenTab',
     // facets from sankey
     'trafficsource',
     'traffictype',
@@ -259,6 +260,45 @@ export function classifyVisitAcquisition(events) {
 }
 
 /**
+ * Checkpoints that show that a page was looked at or used: a click, a form field
+ * filled or submitted, a block or media element scrolled into view, or a navigation
+ * activating the page. `viewblock` and `viewmedia` come from the same intersection
+ * observer, which only reports once the page is rendered in a visible tab.
+ */
+const RESTORED_TAB_USE = new Set([
+  'click', 'fill', 'formsubmit', 'viewblock', 'viewmedia', 'navigate',
+]);
+
+/**
+ * Detects a restored hidden tab: a page that the browser loaded from its history
+ * into a background tab, which nobody ever looked at or used. Browsers do this when
+ * they restore a previous session, and so does ChatGPT's agent browser, which reopens
+ * its earlier tabs at the start of each task.
+ *
+ * The enhancer reports the navigation type of a page load as exactly one of `enter`,
+ * `navigate`, `reload`, `prerender` or `back_forward`, with the visibility state of
+ * the page as the target. A restored tab therefore has a `back_forward` checkpoint
+ * with the target `hidden`, and none of the checkpoints that show the page was
+ * looked at or used: `click`, `fill`, `formsubmit`, `viewblock`, `viewmedia` or
+ * `navigate`.
+ * @param {RawBundle} bundle the bundle of sampled rum events
+ * @returns {boolean} true if the bundle is a restored hidden tab
+ */
+export function isRestoredHiddenTab(bundle) {
+  let hiddenBackForward = false;
+  for (let i = 0; i < bundle.events.length; i += 1) {
+    const { checkpoint, target } = bundle.events[i];
+    if (RESTORED_TAB_USE.has(checkpoint)) {
+      return false;
+    }
+    if (checkpoint === 'back_forward' && target === 'hidden') {
+      hiddenBackForward = true;
+    }
+  }
+  return hiddenBackForward;
+}
+
+/**
  * Calculates properties on the bundle, so that bundle-level filtering can be performed
  * @param {RawBundle} bundle the raw input bundle, without calculated properties
  * @returns {Bundle} a bundle with additional properties
@@ -287,6 +327,10 @@ export function addCalculatedProps(bundle) {
       bundle.cwvTTFB = e.value;
     }
   });
+  if (isRestoredHiddenTab(bundle)) {
+    // eslint-disable-next-line no-param-reassign
+    bundle.restoredHiddenTab = true;
+  }
   return bundle;
 }
 
