@@ -47,6 +47,100 @@ describe('facets:userAgent', () => {
   });
 });
 
+describe('facets:personalAgent', () => {
+  const pa = (userAgent) => facets.personalAgent({ userAgent });
+
+  it('rolls up personal agents like userAgent', () => {
+    assert.deepEqual(pa('bot:ai:chatgpt-agent'), ['agent', 'agent:chatgpt']);
+    assert.deepEqual(pa('bot:ai:meta-agent'), ['agent', 'agent:meta']);
+    assert.deepEqual(pa('bot:ai:claude-agent'), ['agent', 'agent:claude']);
+    assert.deepEqual(pa('bot:ai:google-agent'), ['agent', 'agent:google']);
+    assert.deepEqual(pa('bot:ai:grok-agent'), ['agent', 'agent:grok']);
+  });
+
+  it('treats Manus as a browsing agent despite its -user suffix', () => {
+    assert.deepEqual(pa('bot:ai:manus-user'), ['agent', 'agent:manus']);
+  });
+
+  it('classifies hosted agent browsers as platforms', () => {
+    assert.deepEqual(pa('bot:ai:agentcore-browser'), ['platform', 'platform:agentcore']);
+    assert.deepEqual(pa('bot:cloudflare-browser'), ['platform', 'platform:cloudflare']);
+  });
+
+  it('classifies user-triggered fetchers', () => {
+    assert.deepEqual(pa('bot:ai:chatgpt-user'), ['fetcher', 'fetcher:chatgpt']);
+    assert.deepEqual(pa('bot:ai:claude-user'), ['fetcher', 'fetcher:claude']);
+    assert.deepEqual(pa('bot:ai:perplexity-user'), ['fetcher', 'fetcher:perplexity']);
+    assert.deepEqual(pa('bot:ai:mistralai-user'), ['fetcher', 'fetcher:mistral']);
+    assert.deepEqual(pa('bot:ai:meta-externalfetcher'), ['fetcher', 'fetcher:meta']);
+    assert.deepEqual(pa('bot:ai:parallel-user'), ['fetcher', 'fetcher:parallel']);
+  });
+
+  it('gives humans, crawlers and other bots no value', () => {
+    [
+      'desktop', 'desktop:windows', 'mobile:ios', 'undefined',
+      'bot', 'bot:ai', 'bot:ai:gptbot', 'bot:ai:meta-externalagent', 'bot:ai:claudebot',
+      'bot:ai:oai-searchbot', 'bot:search', 'bot:webdriver', 'bot:monitoring',
+      'bot:untrusted', 'bot:hidden', 'bot:cloudflare',
+      // the name alone does not count, only the label in its place
+      'bot:chatgpt-agent', 'desktop:bot:ai:chatgpt-agent',
+    ].forEach((ua) => assert.deepEqual(pa(ua), [], ua));
+    assert.deepEqual(facets.personalAgent({}), []);
+  });
+
+  it('ignores trailing markers on a known label', () => {
+    // the collector may append `:webdriver` to a bot class, see #147 and #149
+    assert.deepEqual(pa('bot:ai:chatgpt-agent:webdriver'), ['agent', 'agent:chatgpt']);
+    assert.deepEqual(pa('bot:cloudflare-browser:webdriver'), ['platform', 'platform:cloudflare']);
+  });
+
+  it('personalAgent:DataChunks', () => {
+    const bundle = (id, userAgent) => ({
+      id,
+      host: 'www.example.com',
+      time: '2026-10-29T10:00:00.000Z',
+      timeSlot: '2026-10-29T10:00:00.000Z',
+      url: 'https://www.example.com/',
+      userAgent,
+      weight: 100,
+      events: [{ checkpoint: 'top', timeDelta: 1 }],
+    });
+    const d = new DataChunks();
+    d.load([{
+      date: '2026-10-29',
+      hour: 10,
+      rumBundles: [
+        bundle('a', 'bot:ai:meta-agent'),
+        bundle('b', 'bot:ai:meta-agent'),
+        bundle('c', 'bot:ai:chatgpt-agent'),
+        bundle('d', 'bot:cloudflare-browser'),
+        bundle('e', 'bot:ai:mistralai-user'),
+        bundle('f', 'desktop:windows'),
+        bundle('g', 'bot:ai:gptbot'),
+      ],
+    }]);
+    d.addSeries('pageViews', pageViews);
+    d.addFacet('personalAgent', facets.personalAgent);
+
+    const counts = Object.fromEntries(d.facets.personalAgent
+      .map(({ value, metrics }) => [value, metrics.pageViews.sum]));
+    assert.deepEqual(counts, {
+      agent: 300,
+      'agent:meta': 200,
+      'agent:chatgpt': 100,
+      platform: 100,
+      'platform:cloudflare': 100,
+      fetcher: 100,
+      'fetcher:mistral': 100,
+    });
+
+    d.filter = { personalAgent: ['agent'] };
+    assert.equal(d.totals.pageViews.sum, 300);
+    d.filter = { personalAgent: ['agent:chatgpt', 'fetcher'] };
+    assert.equal(d.totals.pageViews.sum, 200);
+  });
+});
+
 describe('facets:url', () => {
   it('url:bare', () => {
     assert.equal(facets.url({ url: 'https://www.example.com/path/to/page' }), 'https://www.example.com/path/to/page');

@@ -15,6 +15,64 @@ import {
 } from './utils.js';
 import { classifyReferrer } from './referrer.js';
 /**
+ * Personal agents, agent platforms and fetchers, keyed by the user agent class that
+ * adobe/helix-rum-collector assigns. Keep this table in sync with the collector:
+ * - `bot:ai:<subtype>` comes from the `AI` list in `src/bots.mjs`
+ * - labels from the `Signature-Agent` header (`bot:ai:chatgpt-agent`, `bot:ai:meta-agent`,
+ *   `bot:cloudflare-browser`, …) come from `SIGNATURE_AGENT_LABELS` in `src/utils.mjs`
+ *
+ * - `agent:` AI that opens a browser and does a task for a person
+ * - `platform:` hosted browsers that run other companies' agents
+ * - `fetcher:` fetches a page for a person's request, without a browser session
+ *
+ * Crawlers (`bot:ai:gptbot`, `bot:ai:meta-externalagent`, …) are not in this table.
+ * @private
+ */
+const PERSONAL_AGENTS = new Map([
+  ['bot:ai:chatgpt-agent', 'agent:chatgpt'],
+  ['bot:ai:meta-agent', 'agent:meta'],
+  ['bot:ai:claude-agent', 'agent:claude'],
+  ['bot:ai:google-agent', 'agent:google'],
+  // Manus drives a browser for the user, so it is an agent despite the `-user` suffix
+  // that the other vendors use for their fetchers
+  ['bot:ai:manus-user', 'agent:manus'],
+  // Grok Bot signs as https://cursorusercontent.com, see adobe/helix-rum-collector#702
+  ['bot:ai:grok-agent', 'agent:grok'],
+
+  ['bot:ai:agentcore-browser', 'platform:agentcore'],
+  ['bot:cloudflare-browser', 'platform:cloudflare'],
+
+  ['bot:ai:chatgpt-user', 'fetcher:chatgpt'],
+  ['bot:ai:claude-user', 'fetcher:claude'],
+  ['bot:ai:perplexity-user', 'fetcher:perplexity'],
+  ['bot:ai:mistralai-user', 'fetcher:mistral'],
+  ['bot:ai:meta-externalfetcher', 'fetcher:meta'],
+  // Parallel signs as https://shap-user.parallel.ai, see adobe/helix-rum-collector#705
+  ['bot:ai:parallel-user', 'fetcher:parallel'],
+]);
+
+/**
+ * Looks up the personal agent for a user agent class. Trailing segments such as a
+ * `:webdriver` marker are ignored, so `bot:ai:chatgpt-agent:webdriver` is still ChatGPT.
+ * @param {string} userAgent the user agent class, e.g. `bot:ai:chatgpt-agent`
+ * @returns {string|undefined} the personal agent, e.g. `agent:chatgpt`
+ * @private
+ */
+function lookupPersonalAgent(userAgent) {
+  if (!userAgent || !userAgent.startsWith('bot:')) {
+    return undefined;
+  }
+  const parts = userAgent.split(':');
+  for (let i = parts.length; i > 1; i -= 1) {
+    const agent = PERSONAL_AGENTS.get(parts.slice(0, i).join(':'));
+    if (agent) {
+      return agent;
+    }
+  }
+  return undefined;
+}
+
+/**
   * @import {Bundle} from './distiller.js'
   */
 export const facets = {
@@ -30,6 +88,22 @@ export const facets = {
       acc.push(parts.slice(0, i + 1).join(':'));
       return acc;
     }, []);
+  },
+  /**
+   * Classifies page views by AI personal agents (`agent:chatgpt`), the platforms
+   * that host other companies' agents (`platform:cloudflare`) and the fetchers that
+   * load a page on a person's request without a browser (`fetcher:perplexity`).
+   * Like `userAgent`, each prefix is returned, so `agent` counts all personal agents.
+   * Page views from anything else, humans and crawlers included, have no value.
+   * @param {Bundle} bundle the bundle of sampled rum events
+   * @returns {string[]} the personal agent and its type, e.g. `['agent', 'agent:chatgpt']`
+   */
+  personalAgent: (bundle) => {
+    const agent = lookupPersonalAgent(bundle.userAgent);
+    if (!agent) {
+      return [];
+    }
+    return [agent.split(':')[0], agent];
   },
   /**
    * Extracts the path from the URL and removes potential PII such as
