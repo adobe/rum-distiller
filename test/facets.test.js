@@ -55,11 +55,8 @@ describe('facets:personalAgent', () => {
     assert.deepEqual(pa('bot:ai:meta-agent'), ['agent', 'agent:meta']);
     assert.deepEqual(pa('bot:ai:claude-agent'), ['agent', 'agent:claude']);
     assert.deepEqual(pa('bot:ai:google-agent'), ['agent', 'agent:google']);
-    assert.deepEqual(pa('bot:ai:grok-agent'), ['agent', 'agent:grok']);
-  });
-
-  it('treats Manus as a browsing agent despite its -user suffix', () => {
     assert.deepEqual(pa('bot:ai:manus-user'), ['agent', 'agent:manus']);
+    assert.deepEqual(pa('bot:ai:grok-agent'), ['agent', 'agent:grok']);
   });
 
   it('classifies hosted agent browsers as platforms', () => {

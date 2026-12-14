@@ -33,8 +33,7 @@ const PERSONAL_AGENTS = new Map([
   ['bot:ai:meta-agent', 'agent:meta'],
   ['bot:ai:claude-agent', 'agent:claude'],
   ['bot:ai:google-agent', 'agent:google'],
-  // Manus drives a browser for the user, so it is an agent despite the `-user` suffix
-  // that the other vendors use for their fetchers
+  // the collector names the label after Manus's user agent, `Manus-User`
   ['bot:ai:manus-user', 'agent:manus'],
   // Grok Bot signs as https://cursorusercontent.com, see adobe/helix-rum-collector#702
   ['bot:ai:grok-agent', 'agent:grok'],
