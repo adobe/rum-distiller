@@ -532,6 +532,7 @@ and each vaule is an array of bundles
 
 * [facets](#facets)
     * [.userAgent(bundle)](#facets.userAgent) ⇒ <code>Array.&lt;string&gt;</code>
+    * [.personalAgent(bundle)](#facets.personalAgent) ⇒ <code>Array.&lt;string&gt;</code>
     * [.url(bundle)](#facets.url) ⇒ <code>string</code>
     * [.checkpoint(bundle)](#facets.checkpoint) ⇒ <code>Array.&lt;string&gt;</code>
     * [.vitals(bundle)](#facets.vitals) ⇒ <code>Array.&lt;string&gt;</code>
@@ -550,6 +551,22 @@ the simplified user agent string.
 
 **Kind**: static method of [<code>facets</code>](#facets)  
 **Returns**: <code>Array.&lt;string&gt;</code> - a list of device types and operating systems  
+
+| Param | Type | Description |
+| --- | --- | --- |
+| bundle | [<code>Bundle</code>](#Bundle) | the bundle of sampled rum events |
+
+<a name="facets.personalAgent"></a>
+
+### facets.personalAgent(bundle) ⇒ <code>Array.&lt;string&gt;</code>
+Classifies page views by AI personal agents (`agent:chatgpt`), the platforms
+that host other companies' agents (`platform:cloudflare`) and the fetchers that
+load a page on a person's request without a browser (`fetcher:perplexity`).
+Like `userAgent`, each prefix is returned, so `agent` counts all personal agents.
+Page views from anything else, humans and crawlers included, have no value.
+
+**Kind**: static method of [<code>facets</code>](#facets)  
+**Returns**: <code>Array.&lt;string&gt;</code> - the personal agent and its type, e.g. `['agent', 'agent:chatgpt']`  
 
 | Param | Type | Description |
 | --- | --- | --- |

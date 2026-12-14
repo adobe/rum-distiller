@@ -57,6 +57,7 @@ export function isKnownFacet(key) {
 
   const baseFacets = [
     'userAgent',
+    'personalAgent',
     'url',
     'type',
     'conversions',

@@ -72,6 +72,7 @@ describe('computeConversionRate', () => {
 
   describe('check valid facets', () => {
     assert.ok(isKnownFacet('userAgent'));
+    assert.ok(isKnownFacet('personalAgent'));
     assert.ok(isKnownFacet('restoredHiddenTab'));
     assert.ok(isKnownFacet('restoredHiddenTab!'));
     assert.ok(!isKnownFacet('browser'));
